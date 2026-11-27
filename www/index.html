@@ -20,7 +20,7 @@ header h1{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:el
 .ib:active{background:var(--mute)}
 #tape{flex:1;min-height:0;overflow-y:auto;padding:6px 16px 4px}
 .row{display:flex;flex:none;width:min(68%,320px);font-family:var(--mono);font-size:21px;line-height:1.4}
-.row .s{width:30px;flex:none}
+.row .s{width:20px;flex:none}
 .row .v{flex:1;text-align:right;white-space:nowrap}
 .row.neg{color:var(--red)}
 .row.c .v{font-weight:700}
@@ -304,8 +304,21 @@ function editNote(el, get, set) {
 }
 function render() {
   const tp = $('tape'); tp.innerHTML = '';
+  /* each block of amounts gets just enough width, so the sign sits next to the amount */
+  const widths = [], W = m => 'calc(26px + ' + m + 'ch)';
+  let bs = 0;
+  for (let i = 0; i <= S.tape.length; i++) {
+    const t = S.tape[i];
+    if (i === S.tape.length || t.t === 'rule' || t.t === 'gap') {
+      let m = 6;
+      for (let j = bs; j < i; j++) { const e = S.tape[j]; if (e.t === 'e' && e.v != null) m = Math.max(m, fmt(e.v).length); }
+      if (i === S.tape.length && S.buf !== '') m = Math.max(m, fmtBuf(S.buf).length);
+      for (let j = bs; j <= i; j++) widths[j] = m;
+      bs = i + 1;
+    }
+  }
   S.tape.forEach((e, i) => {
-    if (e.t === 'rule') { const r = document.createElement('div'); r.className = 'rule' + (e.d ? ' d' : ''); tp.appendChild(r); }
+    if (e.t === 'rule') { const r = document.createElement('div'); r.className = 'rule' + (e.d ? ' d' : ''); r.style.width = W(widths[i]); tp.appendChild(r); }
     else if (e.t === 'gap') { const g0 = document.createElement('div'); g0.className = 'gap'; tp.appendChild(g0); }
     else {
       const r0 = row((e.op === '-' ? 'neg ' : '') + (e.c ? 'c' : ''), e.op, e.v == null ? '' : fmt(e.v));
@@ -313,11 +326,14 @@ function render() {
         if (e.c) { toast('This is a total. Edit the amounts above it.'); return; }
         edit(i, ev.currentTarget);
       };
+      r0.style.width = W(widths[i]);
       tp.appendChild(wrap(r0, () => e.n || '', v => { e.n = v; }));
     }
   });
   const o = entryOp();
-  tp.appendChild(wrap(row('live' + (o === '-' ? ' neg' : ''), o, S.buf === '' ? '' : fmtBuf(S.buf), '<i class="caret"></i>'), () => S.ln || '', v => { S.ln = v; }));
+  const lr = row('live' + (o === '-' ? ' neg' : ''), o, S.buf === '' ? '' : fmtBuf(S.buf), '<i class="caret"></i>');
+  lr.style.width = W(widths[S.tape.length]);
+  tp.appendChild(wrap(lr, () => S.ln || '', v => { S.ln = v; }));
   tp.scrollTop = tp.scrollHeight;
   const c = cur();
   $('disp').textContent = S.buf !== '' && S.buf.includes('.') && !/\.\d{2}/.test(S.buf) ? fmtBuf(S.buf) : fmt(c);

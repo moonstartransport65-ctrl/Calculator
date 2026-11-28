@@ -29,6 +29,7 @@ header h1{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:el
 .live .v{opacity:.95}
 .caret{display:inline-block;width:2px;height:1.1em;background:var(--ink);vertical-align:text-bottom;margin-left:2px;animation:b 1s steps(1) infinite}
 @keyframes b{50%{opacity:0}}
+#tape:focus-within .caret{display:none}
 #bar{display:flex;align-items:center;gap:4px;padding:2px 12px;background:var(--bar);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
 .tg{border:2px solid var(--c);background:var(--t);color:var(--c);font-weight:700;padding:6px 16px;margin-right:4px;border-radius:14px;font-size:16px}
 #k1{--c:#1b7f8f;--t:rgba(27,127,143,.12)}
@@ -72,6 +73,8 @@ header h1{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:el
 .gap{height:29px}
 .rw{display:flex;align-items:flex-start}
 .note{flex:1;min-width:0;min-height:29px;padding:4px 0 0 10px;font-size:14px;line-height:1.3;color:var(--fn);overflow-wrap:anywhere}
+
+.note.tot{font-weight:700;color:var(--ink);font-size:15px}
 input.ni{width:100%;font:inherit;border:0;border-bottom:1px solid var(--fn);background:rgba(255,255,255,.7);color:var(--ink);outline:none;padding:0}
 #shs{position:absolute;top:0;left:0;right:0;bottom:0;background:rgba(20,40,44,.5);display:none;align-items:flex-end;z-index:5}
 #shs.open{display:flex}
@@ -276,21 +279,23 @@ function row(cls, op, text, extra) {
   return d;
 }
 let ABC = false, HIDE = false, SHIFT = false, NOTE = null;
-function wrap(r, get, set) {
+function wrap(r, get, set, cls) {
   const w = document.createElement('div'); w.className = 'rw'; w.appendChild(r);
-  const n = document.createElement('div'); n.className = 'note'; n.textContent = get();
+  const n = document.createElement('div'); n.className = 'note' + (cls ? ' ' + cls : ''); n.textContent = get();
   n.onclick = () => editNote(n, get, set);
   w.appendChild(n); return w;
 }
 function editNote(el, get, set) {
   const inp = document.createElement('input');
   inp.type = 'text'; inp.className = 'ni'; inp.placeholder = 'Title'; inp.value = get();
-  inp.inputMode = ABC ? 'none' : 'text';
+  inp.inputMode = 'none';
+  if (!ABC) { ABC = true; SHIFT = false; HIDE = false; updateKb(); relabel(); }
   el.textContent = ''; el.appendChild(inp); inp.focus();
   let done = false;
   const fin = ok => {
     if (done) return; done = true;
     if (NOTE && NOTE.inp === inp) NOTE = null;
+    if (!NOTE && ABC) { ABC = false; SHIFT = false; updateKb(); }
     const tp = $('tape'), st = tp.scrollTop, v = inp.value.trim();
     if (ok && v !== get()) { snap(); set(v); }
     render(); tp.scrollTop = st;
@@ -327,7 +332,7 @@ function render() {
         edit(i, ev.currentTarget);
       };
       r0.style.width = W(widths[i]);
-      tp.appendChild(wrap(r0, () => e.n || '', v => { e.n = v; }));
+      tp.appendChild(wrap(r0, () => e.n || '', v => { e.n = v; }, e.c ? 'tot' : ''));
     }
   });
   const o = entryOp();
